@@ -21,6 +21,17 @@ final class SentryQueueableRequestManagerTests: XCTestCase {
         queue.isSuspended = false
     }
 
+    func testClose_shouldReleaseTheSession() {
+        let session = CloseSealRecordingSession()
+        defer { session.invalidateAndCancel() }
+        let sut = SentryQueueableRequestManager(session: session)
+        XCTAssertNotNil(sut.value(forKey: "session"))
+
+        guard closeForSealTest(sut) else { return }
+
+        XCTAssertNil(sut.value(forKey: "session"), "a closed manager still holds its session")
+    }
+
     func testClose_whenClosedBeforeAdd_shouldRejectWithoutConstructingTask() {
         let session = CloseSealRecordingSession()
         defer { session.invalidateAndCancel() }

@@ -7,7 +7,7 @@ NS_ASSUME_NONNULL_BEGIN
 @interface SentryQueueableRequestManager ()
 
 @property (nonatomic, strong) NSOperationQueue *queue;
-@property (nonatomic, strong) NSURLSession *session;
+@property (nonatomic, strong, nullable) NSURLSession *session;
 @property (nonatomic) BOOL closed;
 
 @end
@@ -50,11 +50,12 @@ NS_ASSUME_NONNULL_BEGIN
     completionHandler:(_Nullable SentryRequestOperationFinished)completionHandler
 {
     @synchronized(self) {
-        if (!_closed) {
+        NSURLSession *session = self.session;
+        if (!_closed && session != nil) {
             // The operation initializer creates its URLSession task, so construction and enqueue
             // must share the close seal's lock.
             SentryRequestOperation *operation = [[SentryRequestOperation alloc]
-                  initWithSession:self.session
+                  initWithSession:session
                           request:request
                 completionHandler:^(
                     NSHTTPURLResponse *_Nullable response, NSError *_Nullable error) {
@@ -79,6 +80,9 @@ NS_ASSUME_NONNULL_BEGIN
     NSArray<NSOperation *> *operations;
     @synchronized(self) {
         _closed = YES;
+        // Closing ends the manager's use of the session; holding it until the transport
+        // deallocates leaves its owner's release to whenever the transport queue drains.
+        self.session = nil;
         operations = self.queue.operations;
     }
 
